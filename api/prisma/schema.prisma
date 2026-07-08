@@ -1,0 +1,1872 @@
+// Interviewaxis - Enterprise Talent Platform
+// PostgreSQL Schema via Prisma ORM
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearch", "postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pgcrypto, pg_trgm, unaccent]
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  SUPPORT
+  EMPLOYER
+  RECRUITER
+  HIRING_MANAGER
+  INTERVIEWER
+  INSTITUTE_ADMIN
+  TPO
+  PLACEMENT_OFFICER
+  MENTOR
+  TRAINER
+  CANDIDATE
+  STUDENT
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+  BANNED
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum OpportunityType {
+  INTERNSHIP
+  FRESHER_JOB
+  PART_TIME
+  FULL_TIME
+  CONTRACT
+  FREELANCE
+  CAMPUS_DRIVE
+  HACKATHON
+  COMPETITION
+  TRAINING
+  CERTIFICATION
+}
+
+enum WorkMode {
+  REMOTE
+  HYBRID
+  ONSITE
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  TEMPORARY
+  FREELANCE
+}
+
+enum OpportunityStatus {
+  DRAFT
+  PENDING_APPROVAL
+  ACTIVE
+  PAUSED
+  CLOSED
+  EXPIRED
+  REJECTED
+}
+
+enum ApplicationStatus {
+  APPLIED
+  UNDER_REVIEW
+  SHORTLISTED
+  ASSESSMENT_PENDING
+  ASSESSMENT_COMPLETED
+  INTERVIEW_SCHEDULED
+  INTERVIEW_COMPLETED
+  OFFER_PENDING
+  OFFER_EXTENDED
+  OFFER_ACCEPTED
+  OFFER_DECLINED
+  HIRED
+  REJECTED
+  WITHDRAWN
+  ON_HOLD
+}
+
+enum InterviewType {
+  PHONE_SCREEN
+  VIDEO_CALL
+  IN_PERSON
+  TECHNICAL
+  HR
+  PANEL
+  CASE_STUDY
+  GROUP_DISCUSSION
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  CONFIRMED
+  RESCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum NotificationType {
+  APPLICATION_UPDATE
+  INTERVIEW_SCHEDULED
+  OFFER_RECEIVED
+  MESSAGE_RECEIVED
+  PROFILE_VIEW
+  JOB_RECOMMENDATION
+  DEADLINE_REMINDER
+  DRIVE_INVITATION
+  VERIFICATION_UPDATE
+  SYSTEM_ALERT
+  PAYMENT_UPDATE
+  ADMIN_NOTICE
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+  PUSH
+  WHATSAPP
+}
+
+enum DocumentType {
+  RESUME
+  COVER_LETTER
+  TRANSCRIPT
+  CERTIFICATE
+  ID_PROOF
+  EXPERIENCE_LETTER
+  OFFER_LETTER
+  JOINING_LETTER
+  OTHER
+}
+
+enum SubscriptionPlan {
+  FREE
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+  CAMPUS_BASIC
+  CAMPUS_PRO
+  CAMPUS_ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  INACTIVE
+  TRIAL
+  EXPIRED
+  CANCELLED
+  PAST_DUE
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REFUNDED
+  CANCELLED
+}
+
+enum AssessmentType {
+  APTITUDE
+  TECHNICAL
+  CODING
+  PERSONALITY
+  LANGUAGE
+  DOMAIN_SPECIFIC
+  PSYCHOMETRIC
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum DriveStatus {
+  UPCOMING
+  REGISTRATION_OPEN
+  REGISTRATION_CLOSED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_USER
+  RESOLVED
+  CLOSED
+}
+
+enum SupportTicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  NON_BINARY
+  PREFER_NOT_TO_SAY
+  OTHER
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  EXPORT
+  IMPORT
+  APPROVE
+  REJECT
+  SUSPEND
+  ACTIVATE
+  VIEW
+  DOWNLOAD
+}
+
+// ============================================================
+// CORE USER SYSTEM
+// ============================================================
+
+model User {
+  id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email             String     @unique @db.VarChar(255)
+  phone             String?    @unique @db.VarChar(20)
+  passwordHash      String?    @db.VarChar(255)
+  role              UserRole   @default(CANDIDATE)
+  status            UserStatus @default(PENDING_VERIFICATION)
+  emailVerified     Boolean    @default(false)
+  phoneVerified     Boolean    @default(false)
+  firstName         String?    @db.VarChar(100)
+  lastName          String?    @db.VarChar(100)
+  avatarUrl         String?    @db.VarChar(500)
+  twoFactorEnabled  Boolean    @default(false)
+  twoFactorSecret   String?    @db.VarChar(255)
+  lastLoginAt       DateTime?
+  lastLoginIp       String?    @db.VarChar(45)
+  loginCount        Int        @default(0)
+  failedLoginCount  Int        @default(0)
+  lockedUntil       DateTime?
+  onboardingStep    Int        @default(0)
+  onboardingDone    Boolean    @default(false)
+  referralCode      String?    @unique @db.VarChar(20)
+  referredById      String?    @db.Uuid
+  profileCompletePct Int       @default(0)
+  metadata          Json?      @db.JsonB
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  deletedAt         DateTime?
+
+  // Relations
+  referredBy          User?              @relation("Referrals", fields: [referredById], references: [id])
+  referrals           User[]             @relation("Referrals")
+  sessions            Session[]
+  refreshTokens       RefreshToken[]
+  otpCodes            OtpCode[]
+  candidateProfile    CandidateProfile?
+  employerProfile     EmployerProfile?
+  instituteProfile    InstituteProfile?
+  recruiterProfile    RecruiterProfile?
+  mentorProfile       MentorProfile?
+  notificationsReceived Notification[]   @relation("NotificationRecipient")
+  notificationsSent   Notification[]     @relation("NotificationSender")
+  auditLogs           AuditLog[]
+  supportTickets      SupportTicket[]    @relation("TicketCreator")
+  assignedTickets     SupportTicket[]    @relation("TicketAssignee")
+  documents           Document[]
+  passwordResetTokens PasswordResetToken[]
+  analyticsEvents     AnalyticsEvent[]
+  chatParticipants    ChatParticipant[]
+  messagesSent        Message[]
+  interviewsAsInterviewer Interview[]    @relation("Interviewer")
+  userPermissions     UserPermission[]
+  offerTemplatesCreated        OfferTemplate[]          @relation("OfferTemplateCreator")
+  offerTemplateVersionsCreated OfferTemplateVersion[]   @relation("OfferTemplateVersionCreator")
+  offerLettersCreated          OfferLetter[]            @relation("OfferLetterCreator")
+  offerApprovalsGiven          OfferApproval[]          @relation("OfferApprover")
+  offerStatusActions           OfferStatusHistory[]     @relation("OfferStatusActor")
+  compensationStructuresCreated CompensationStructure[] @relation("CompensationCreator")
+  onboardingRecords             OnboardingRecord[]      @relation("OnboardingCandidate")
+
+  @@index([email])
+  @@index([phone])
+  @@index([role])
+  @@index([status])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Session {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @db.Uuid
+  token        String   @unique @db.VarChar(500)
+  ipAddress    String?  @db.VarChar(45)
+  userAgent    String?  @db.VarChar(500)
+  deviceType   String?  @db.VarChar(50)
+  isActive     Boolean  @default(true)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@map("sessions")
+}
+
+model RefreshToken {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @db.Uuid
+  token       String   @unique @db.VarChar(500)
+  family      String   @db.VarChar(100)
+  isRevoked   Boolean  @default(false)
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@map("refresh_tokens")
+}
+
+model OtpCode {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String?  @db.Uuid
+  email     String?  @db.VarChar(255)
+  phone     String?  @db.VarChar(20)
+  code      String   @db.VarChar(10)
+  purpose   String   @db.VarChar(50)
+  attempts  Int      @default(0)
+  isUsed    Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([phone])
+  @@index([userId])
+  @@map("otp_codes")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @db.Uuid
+  token     String   @unique @db.VarChar(255)
+  isUsed    Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model Permission {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String   @unique @db.VarChar(100)
+  description String?  @db.VarChar(255)
+  module      String   @db.VarChar(50)
+  action      String   @db.VarChar(50)
+  createdAt   DateTime @default(now())
+
+  userPermissions UserPermission[]
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  role         UserRole
+  permissionId String     @db.Uuid
+  createdAt    DateTime   @default(now())
+
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([role, permissionId])
+  @@map("role_permissions")
+}
+
+model UserPermission {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @db.Uuid
+  permissionId String   @db.Uuid
+  granted      Boolean  @default(true)
+  grantedBy    String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permissionId])
+  @@map("user_permissions")
+}
+
+// ============================================================
+// CANDIDATE / STUDENT PROFILE
+// ============================================================
+
+model CandidateProfile {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String             @unique @db.Uuid
+  firstName         String             @db.VarChar(100)
+  lastName          String             @db.VarChar(100)
+  displayName       String?            @db.VarChar(200)
+  headline          String?            @db.VarChar(300)
+  bio               String?            @db.Text
+  avatarUrl         String?            @db.VarChar(500)
+  coverImageUrl     String?            @db.VarChar(500)
+  dateOfBirth       DateTime?          @db.Date
+  gender            Gender?
+  nationality       String?            @db.VarChar(100)
+  currentLocation   String?            @db.VarChar(200)
+  preferredLocations String[]
+  linkedinUrl       String?            @db.VarChar(500)
+  githubUrl         String?            @db.VarChar(500)
+  portfolioUrl      String?            @db.VarChar(500)
+  websiteUrl        String?            @db.VarChar(500)
+  careerScore       Int                @default(0)
+  profileViews      Int                @default(0)
+  isOpenToWork      Boolean            @default(true)
+  isPublic          Boolean            @default(true)
+  slug              String?            @unique @db.VarChar(200)
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  aadhaarVerified   Boolean            @default(false)
+  instituteId       String?            @db.Uuid
+  studentId         String?            @db.VarChar(50)
+  batchYear         Int?
+  graduationYear    Int?
+  currentCtc        Decimal?           @db.Decimal(12, 2)
+  expectedCtc       Decimal?           @db.Decimal(12, 2)
+  noticePeriod      Int?
+  totalExperience   Decimal?           @db.Decimal(4, 2)
+  preferredJobTypes OpportunityType[]
+  preferredWorkModes WorkMode[]
+  languagesKnown    String[]
+  additionalInfo    Json?              @db.JsonB
+  resumeScore       Int?
+  aiSummary         String?            @db.Text
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institute     Institute?         @relation(fields: [instituteId], references: [id])
+  education     Education[]
+  experience    WorkExperience[]
+  skills        CandidateSkill[]
+  certifications Certification[]
+  projects      Project[]
+  achievements  Achievement[]
+  resumes       Resume[]
+  applications  Application[]
+  savedJobs     SavedJob[]
+  driveRegistrations DriveRegistration[]
+
+  @@index([userId])
+  @@index([slug])
+  @@index([isOpenToWork])
+  @@index([instituteId])
+  @@map("candidate_profiles")
+}
+
+model Education {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId    String   @db.Uuid
+  instituteName  String   @db.VarChar(300)
+  instituteId    String?  @db.Uuid
+  degree         String   @db.VarChar(200)
+  fieldOfStudy   String   @db.VarChar(200)
+  grade          String?  @db.VarChar(50)
+  gradeType      String?  @db.VarChar(20)
+  startDate      DateTime @db.Date
+  endDate        DateTime? @db.Date
+  isCurrent      Boolean  @default(false)
+  description    String?  @db.Text
+  activities     String?  @db.Text
+  mediaUrls      String[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId])
+  @@map("education")
+}
+
+model WorkExperience {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId    String    @db.Uuid
+  companyName    String    @db.VarChar(300)
+  companyId      String?   @db.Uuid
+  title          String    @db.VarChar(200)
+  employmentType EmploymentType
+  workMode       WorkMode?
+  location       String?   @db.VarChar(200)
+  startDate      DateTime  @db.Date
+  endDate        DateTime? @db.Date
+  isCurrent      Boolean   @default(false)
+  description    String?   @db.Text
+  skills         String[]
+  mediaUrls      String[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId])
+  @@map("work_experience")
+}
+
+model Skill {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String     @unique @db.VarChar(100)
+  slug        String     @unique @db.VarChar(100)
+  category    String?    @db.VarChar(100)
+  description String?    @db.Text
+  iconUrl     String?    @db.VarChar(500)
+  isVerified  Boolean    @default(false)
+  usageCount  Int        @default(0)
+  createdAt   DateTime   @default(now())
+
+  candidateSkills    CandidateSkill[]
+  opportunitySkills  OpportunitySkill[]
+
+  @@index([name])
+  @@index([category])
+  @@map("skills")
+}
+
+model CandidateSkill {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId String     @db.Uuid
+  skillId     String     @db.Uuid
+  level       SkillLevel @default(INTERMEDIATE)
+  yearsExp    Decimal?   @db.Decimal(4, 2)
+  isEndorsed  Boolean    @default(false)
+  endorseCount Int       @default(0)
+  createdAt   DateTime   @default(now())
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  skill     Skill            @relation(fields: [skillId], references: [id])
+
+  @@unique([candidateId, skillId])
+  @@index([candidateId])
+  @@map("candidate_skills")
+}
+
+model Certification {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId    String    @db.Uuid
+  name           String    @db.VarChar(300)
+  issuingOrg     String    @db.VarChar(300)
+  issueDate      DateTime? @db.Date
+  expiryDate     DateTime? @db.Date
+  credentialId   String?   @db.VarChar(200)
+  credentialUrl  String?   @db.VarChar(500)
+  imageUrl       String?   @db.VarChar(500)
+  createdAt      DateTime  @default(now())
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId])
+  @@map("certifications")
+}
+
+model Project {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId  String    @db.Uuid
+  title        String    @db.VarChar(300)
+  description  String?   @db.Text
+  projectUrl   String?   @db.VarChar(500)
+  githubUrl    String?   @db.VarChar(500)
+  mediaUrls    String[]
+  skills       String[]
+  startDate    DateTime? @db.Date
+  endDate      DateTime? @db.Date
+  isCurrent    Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId])
+  @@map("projects")
+}
+
+model Achievement {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId  String   @db.Uuid
+  title        String   @db.VarChar(300)
+  description  String?  @db.Text
+  date         DateTime? @db.Date
+  mediaUrls    String[]
+  createdAt    DateTime @default(now())
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId])
+  @@map("achievements")
+}
+
+// ============================================================
+// RESUME SYSTEM
+// ============================================================
+
+model Resume {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId   String   @db.Uuid
+  templateId    String?  @db.Uuid
+  shareCode     String?  @unique @db.VarChar(20)
+  title         String   @db.VarChar(200)
+  content       Json     @db.JsonB
+  pdfUrl        String?  @db.VarChar(500)
+  isDefault     Boolean  @default(false)
+  isPublic      Boolean  @default(false)
+  atsScore      Int?
+  wordCount     Int?
+  downloadCount Int      @default(0)
+  viewCount     Int      @default(0)
+  lastGeneratedAt DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  candidate    CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  template     ResumeTemplate?  @relation(fields: [templateId], references: [id])
+  applications Application[]
+
+  @@index([candidateId])
+  @@index([shareCode])
+  @@map("resumes")
+}
+
+model ResumeTemplate {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String   @db.VarChar(200)
+  slug         String   @unique @db.VarChar(200)
+  description  String?  @db.Text
+  previewUrl   String?  @db.VarChar(500)
+  thumbnailUrl String?  @db.VarChar(500)
+  category     String   @db.VarChar(100)
+  isPremium    Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  usageCount   Int      @default(0)
+  config       Json     @db.JsonB
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  resumes Resume[]
+
+  @@map("resume_templates")
+}
+
+// ============================================================
+// EMPLOYER / COMPANY SYSTEM
+// ============================================================
+
+model Company {
+  id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                String             @db.VarChar(300)
+  slug                String             @unique @db.VarChar(300)
+  legalName           String?            @db.VarChar(300)
+  description         String?            @db.Text
+  about               String?            @db.Text
+  logoUrl             String?            @db.VarChar(500)
+  coverImageUrl       String?            @db.VarChar(500)
+  websiteUrl          String?            @db.VarChar(500)
+  linkedinUrl         String?            @db.VarChar(500)
+  twitterUrl          String?            @db.VarChar(500)
+  glassdoorUrl        String?            @db.VarChar(500)
+  industryId          String?            @db.Uuid
+  companySize         String?            @db.VarChar(50)
+  foundedYear         Int?
+  headquarters        String?            @db.VarChar(200)
+  offices             Json?              @db.JsonB
+  cin                 String?            @unique @db.VarChar(50)
+  gstin               String?            @db.VarChar(20)
+  pan                 String?            @db.VarChar(20)
+  verificationStatus  VerificationStatus @default(UNVERIFIED)
+  verificationDocs    Json?              @db.JsonB
+  isActive            Boolean            @default(true)
+  isFeatured          Boolean            @default(false)
+  rating              Decimal?           @db.Decimal(3, 2)
+  reviewCount         Int                @default(0)
+  followersCount      Int                @default(0)
+  metadata            Json?              @db.JsonB
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  deletedAt           DateTime?
+
+  industry              Industry?              @relation(fields: [industryId], references: [id])
+  employerProfiles      EmployerProfile[]
+  opportunities         Opportunity[]
+  campusDrives          CampusDrive[]
+  subscriptions         Subscription[]
+  offerTemplates        OfferTemplate[]
+  compensationStructures CompensationStructure[]
+
+  @@index([slug])
+  @@index([verificationStatus])
+  @@index([industryId])
+  @@map("companies")
+}
+
+model EmployerProfile {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @unique @db.Uuid
+  companyId   String   @db.Uuid
+  designation String?  @db.VarChar(200)
+  department  String?  @db.VarChar(200)
+  isAdmin     Boolean  @default(false)
+  permissions Json?    @db.JsonB
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([companyId])
+  @@map("employer_profiles")
+}
+
+model RecruiterProfile {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @unique @db.Uuid
+  companyId    String?  @db.Uuid
+  agencyName   String?  @db.VarChar(300)
+  specializations String[]
+  yearsExp     Int?
+  bio          String?  @db.Text
+  avatarUrl    String?  @db.VarChar(500)
+  linkedinUrl  String?  @db.VarChar(500)
+  placements   Int      @default(0)
+  rating       Decimal? @db.Decimal(3, 2)
+  isIndependent Boolean @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recruiter_profiles")
+}
+
+model Industry {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String   @unique @db.VarChar(200)
+  slug        String   @unique @db.VarChar(200)
+  description String?  @db.Text
+  iconUrl     String?  @db.VarChar(500)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  companies     Company[]
+  opportunities Opportunity[]
+
+  @@map("industries")
+}
+
+// ============================================================
+// INSTITUTE / UNIVERSITY SYSTEM
+// ============================================================
+
+model Institute {
+  id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                String             @db.VarChar(300)
+  slug                String             @unique @db.VarChar(300)
+  shortName           String?            @db.VarChar(50)
+  legalName           String?            @db.VarChar(300)
+  description         String?            @db.Text
+  logoUrl             String?            @db.VarChar(500)
+  coverImageUrl       String?            @db.VarChar(500)
+  websiteUrl          String?            @db.VarChar(500)
+  naacGrade           String?            @db.VarChar(5)
+  nirfRanking         Int?
+  establishedYear     Int?
+  instituteType       String             @db.VarChar(100)
+  affiliatedTo        String?            @db.VarChar(300)
+  addressLine1        String?            @db.VarChar(300)
+  addressLine2        String?            @db.VarChar(300)
+  city                String?            @db.VarChar(100)
+  state               String?            @db.VarChar(100)
+  country             String             @default("India") @db.VarChar(100)
+  pincode             String?            @db.VarChar(20)
+  contactEmail        String?            @db.VarChar(255)
+  contactPhone        String?            @db.VarChar(20)
+  verificationStatus  VerificationStatus @default(UNVERIFIED)
+  isActive            Boolean            @default(true)
+  isFeatured          Boolean            @default(false)
+  totalStudents       Int?
+  placementRate       Decimal?           @db.Decimal(5, 2)
+  avgPackage          Decimal?           @db.Decimal(12, 2)
+  highestPackage      Decimal?           @db.Decimal(12, 2)
+  metadata            Json?              @db.JsonB
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  deletedAt           DateTime?
+
+  instituteProfile  InstituteProfile?
+  departments       Department[]
+  students          CandidateProfile[]
+  instituteDrives   InstituteDrive[]
+  subscriptions     Subscription[]
+
+  @@index([slug])
+  @@map("institutes")
+}
+
+model InstituteProfile {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @unique @db.Uuid
+  instituteId String   @unique @db.Uuid
+  designation String?  @db.VarChar(200)
+  isAdmin     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institute Institute @relation(fields: [instituteId], references: [id], onDelete: Cascade)
+
+  @@map("institute_profiles")
+}
+
+model Department {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  instituteId String   @db.Uuid
+  name        String   @db.VarChar(200)
+  code        String?  @db.VarChar(50)
+  hodName     String?  @db.VarChar(200)
+  hodEmail    String?  @db.VarChar(255)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  institute   Institute          @relation(fields: [instituteId], references: [id], onDelete: Cascade)
+  batches     Batch[]
+
+  @@unique([instituteId, code])
+  @@index([instituteId])
+  @@map("departments")
+}
+
+model Batch {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  departmentId String   @db.Uuid
+  name         String   @db.VarChar(100)
+  startYear    Int
+  endYear      Int
+  totalStrength Int?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@index([departmentId])
+  @@map("batches")
+}
+
+// ============================================================
+// OPPORTUNITIES / JOBS / INTERNSHIPS
+// ============================================================
+
+model Opportunity {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId          String            @db.Uuid
+  postedById         String            @db.Uuid
+  industryId         String?           @db.Uuid
+  title              String            @db.VarChar(300)
+  slug               String            @unique @db.VarChar(300)
+  type               OpportunityType
+  employmentType     EmploymentType?
+  workMode           WorkMode
+  description        String            @db.Text
+  responsibilities   String?           @db.Text
+  requirements       String?           @db.Text
+  benefits           String?           @db.Text
+  aboutCompany       String?           @db.Text
+  locations          Json              @db.JsonB
+  salaryMin          Decimal?          @db.Decimal(12, 2)
+  salaryMax          Decimal?          @db.Decimal(12, 2)
+  salaryCurrency     String            @default("INR") @db.VarChar(5)
+  salaryPeriod       String?           @db.VarChar(20)
+  stipendAmount      Decimal?          @db.Decimal(10, 2)
+  duration           String?           @db.VarChar(100)
+  openings           Int               @default(1)
+  applicationDeadline DateTime?
+  startDate          DateTime?         @db.Date
+  experienceMin      Decimal?          @db.Decimal(4, 2)
+  experienceMax      Decimal?          @db.Decimal(4, 2)
+  educationRequired  String[]
+  genderPreference   String?           @db.VarChar(50)
+  isWfh              Boolean           @default(false)
+  isFeatured         Boolean           @default(false)
+  isUrgent           Boolean           @default(false)
+  isPremium          Boolean           @default(false)
+  status             OpportunityStatus @default(DRAFT)
+  approvedById       String?           @db.Uuid
+  approvedAt         DateTime?
+  rejectionReason    String?           @db.Text
+  viewCount          Int               @default(0)
+  applicationCount   Int               @default(0)
+  shortlistCount     Int               @default(0)
+  aiScore            Int?
+  aiTags             String[]
+  aiSummary          String?           @db.Text
+  questionsJson      Json?             @db.JsonB
+  externalApplyUrl   String?           @db.VarChar(500)
+  metadata           Json?             @db.JsonB
+  publishedAt        DateTime?
+  expiresAt          DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  deletedAt          DateTime?
+
+  company      Company          @relation(fields: [companyId], references: [id])
+  industry     Industry?        @relation(fields: [industryId], references: [id])
+  skills       OpportunitySkill[]
+  applications Application[]
+  savedBy      SavedJob[]
+  campusDrives CampusDriveOpportunity[]
+
+  @@index([type])
+  @@index([status])
+  @@index([workMode])
+  @@index([companyId])
+  @@index([publishedAt])
+  @@index([applicationDeadline])
+  @@map("opportunities")
+}
+
+model OpportunitySkill {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  opportunityId String   @db.Uuid
+  skillId       String   @db.Uuid
+  isRequired    Boolean  @default(true)
+  level         SkillLevel?
+  createdAt     DateTime @default(now())
+
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  skill       Skill       @relation(fields: [skillId], references: [id])
+
+  @@unique([opportunityId, skillId])
+  @@map("opportunity_skills")
+}
+
+model SavedJob {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId   String   @db.Uuid
+  opportunityId String   @db.Uuid
+  savedAt       DateTime @default(now())
+  notes         String?  @db.Text
+  reminderAt    DateTime?
+
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  opportunity Opportunity      @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, opportunityId])
+  @@index([candidateId])
+  @@map("saved_jobs")
+}
+
+// ============================================================
+// APPLICATION SYSTEM
+// ============================================================
+
+model Application {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId     String            @db.Uuid
+  opportunityId   String            @db.Uuid
+  resumeId        String?           @db.Uuid
+  coverLetter     String?           @db.Text
+  answers         Json?             @db.JsonB
+  status          ApplicationStatus @default(APPLIED)
+  aiScore         Int?
+  aiSummary       String?           @db.Text
+  recruiterNotes  String?           @db.Text
+  isShortlisted   Boolean           @default(false)
+  isArchived      Boolean           @default(false)
+  referralCode    String?           @db.VarChar(50)
+  source          String?           @db.VarChar(100)
+  ipAddress       String?           @db.VarChar(45)
+  withdrawReason  String?           @db.Text
+  withdrawnAt     DateTime?
+  appliedAt       DateTime          @default(now())
+  lastActivityAt  DateTime          @default(now())
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  candidate    CandidateProfile    @relation(fields: [candidateId], references: [id])
+  opportunity  Opportunity         @relation(fields: [opportunityId], references: [id])
+  resume       Resume?             @relation(fields: [resumeId], references: [id])
+  history      ApplicationHistory[]
+  interviews   Interview[]
+  offers       Offer[]
+  offerLetters OfferLetter[]
+
+  @@unique([candidateId, opportunityId])
+  @@index([candidateId])
+  @@index([opportunityId])
+  @@index([status])
+  @@index([appliedAt])
+  @@map("applications")
+}
+
+model ApplicationHistory {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId String            @db.Uuid
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  changedById   String?           @db.Uuid
+  note          String?           @db.Text
+  metadata      Json?             @db.JsonB
+  createdAt     DateTime          @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@map("application_history")
+}
+
+model Interview {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId   String          @db.Uuid
+  interviewerId   String?         @db.Uuid
+  type            InterviewType
+  status          InterviewStatus @default(SCHEDULED)
+  scheduledAt     DateTime
+  duration        Int             @default(60)
+  location        String?         @db.VarChar(300)
+  meetingUrl      String?         @db.VarChar(500)
+  meetingId       String?         @db.VarChar(200)
+  instructions    String?         @db.Text
+  feedback        String?         @db.Text
+  rating          Int?
+  outcome         String?         @db.VarChar(50)
+  candidateNotes  String?         @db.Text
+  reminderSent    Boolean         @default(false)
+  round           Int             @default(1)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  interviewer User?        @relation("Interviewer", fields: [interviewerId], references: [id])
+
+  @@index([applicationId])
+  @@index([scheduledAt])
+  @@map("interviews")
+}
+
+model Offer {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId   String   @db.Uuid
+  candidateId     String   @db.Uuid
+  opportunityId   String   @db.Uuid
+  offerLetterUrl  String?  @db.VarChar(500)
+  ctc             Decimal? @db.Decimal(12, 2)
+  joiningDate     DateTime? @db.Date
+  validUntil      DateTime?
+  status          String   @default("PENDING") @db.VarChar(50)
+  acceptedAt      DateTime?
+  declinedAt      DateTime?
+  declineReason   String?  @db.Text
+  metadata        Json?    @db.JsonB
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id])
+
+  @@index([applicationId])
+  @@index([candidateId])
+  @@map("offers")
+}
+
+// ============================================================
+// CAMPUS DRIVE SYSTEM
+// ============================================================
+
+model CampusDrive {
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId         String      @db.Uuid
+  title             String      @db.VarChar(300)
+  description       String?     @db.Text
+  status            DriveStatus @default(UPCOMING)
+  driveDate         DateTime
+  registrationDeadline DateTime?
+  isVirtual         Boolean     @default(false)
+  venueDetails      Json?       @db.JsonB
+  eligibilityCriteria Json      @db.JsonB
+  branchesAllowed   String[]
+  minCgpa           Decimal?    @db.Decimal(4, 2)
+  maxBacklogs       Int?
+  passoutYears      Int[]
+  expectedHires     Int?
+  totalRegistered   Int         @default(0)
+  totalShortlisted  Int         @default(0)
+  totalSelected     Int         @default(0)
+  processSteps      Json?       @db.JsonB
+  metadata          Json?       @db.JsonB
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  company       Company                  @relation(fields: [companyId], references: [id])
+  institutes    InstituteDrive[]
+  opportunities CampusDriveOpportunity[]
+  registrations DriveRegistration[]
+
+  @@index([companyId])
+  @@index([status])
+  @@index([driveDate])
+  @@map("campus_drives")
+}
+
+model InstituteDrive {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  driveId      String   @db.Uuid
+  instituteId  String   @db.Uuid
+  isConfirmed  Boolean  @default(false)
+  confirmedAt  DateTime?
+  notes        String?  @db.Text
+  createdAt    DateTime @default(now())
+
+  drive     CampusDrive @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  institute Institute   @relation(fields: [instituteId], references: [id])
+
+  @@unique([driveId, instituteId])
+  @@map("institute_drives")
+}
+
+model CampusDriveOpportunity {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  driveId       String   @db.Uuid
+  opportunityId String   @db.Uuid
+  createdAt     DateTime @default(now())
+
+  drive       CampusDrive @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@unique([driveId, opportunityId])
+  @@map("campus_drive_opportunities")
+}
+
+model DriveRegistration {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  driveId     String   @db.Uuid
+  candidateId String   @db.Uuid
+  status      String   @default("REGISTERED") @db.VarChar(50)
+  isEligible  Boolean  @default(true)
+  ineligibleReason String? @db.Text
+  registeredAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  drive     CampusDrive      @relation(fields: [driveId], references: [id])
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id])
+
+  @@unique([driveId, candidateId])
+  @@index([driveId])
+  @@index([candidateId])
+  @@map("drive_registrations")
+}
+
+// ============================================================
+// ASSESSMENT SYSTEM
+// ============================================================
+
+model Assessment {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title        String         @db.VarChar(300)
+  description  String?        @db.Text
+  type         AssessmentType
+  companyId    String?        @db.Uuid
+  duration     Int
+  totalMarks   Int
+  passingMarks Int?
+  instructions String?        @db.Text
+  questions    Json           @db.JsonB
+  isActive     Boolean        @default(true)
+  isProctored  Boolean        @default(false)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  results AssessmentResult[]
+
+  @@index([type])
+  @@map("assessments")
+}
+
+model AssessmentResult {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assessmentId    String   @db.Uuid
+  candidateId     String   @db.Uuid
+  applicationId   String?  @db.Uuid
+  score           Decimal  @db.Decimal(6, 2)
+  maxScore        Decimal  @db.Decimal(6, 2)
+  percentile      Decimal? @db.Decimal(5, 2)
+  isPassed        Boolean?
+  answers         Json?    @db.JsonB
+  feedback        Json?    @db.JsonB
+  startedAt       DateTime
+  completedAt     DateTime?
+  timeTaken       Int?
+  ipAddress       String?  @db.VarChar(45)
+  proctoringData  Json?    @db.JsonB
+  createdAt       DateTime @default(now())
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id])
+
+  @@index([assessmentId])
+  @@index([candidateId])
+  @@map("assessment_results")
+}
+
+// ============================================================
+// MENTOR / TRAINER
+// ============================================================
+
+model MentorProfile {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @unique @db.Uuid
+  firstName       String   @db.VarChar(100)
+  lastName        String   @db.VarChar(100)
+  headline        String?  @db.VarChar(300)
+  bio             String?  @db.Text
+  avatarUrl       String?  @db.VarChar(500)
+  linkedinUrl     String?  @db.VarChar(500)
+  currentCompany  String?  @db.VarChar(300)
+  currentRole     String?  @db.VarChar(200)
+  yearsExp        Int?
+  expertise       String[]
+  mentoringSessions Int    @default(0)
+  rating          Decimal? @db.Decimal(3, 2)
+  reviewCount     Int      @default(0)
+  hourlyRate      Decimal? @db.Decimal(8, 2)
+  isAvailable     Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("mentor_profiles")
+}
+
+// ============================================================
+// NOTIFICATIONS
+// ============================================================
+
+model Notification {
+  id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipientId String              @db.Uuid
+  senderId    String?             @db.Uuid
+  type        NotificationType
+  channel     NotificationChannel @default(IN_APP)
+  title       String              @db.VarChar(300)
+  body        String              @db.Text
+  data        Json?               @db.JsonB
+  imageUrl    String?             @db.VarChar(500)
+  actionUrl   String?             @db.VarChar(500)
+  isRead      Boolean             @default(false)
+  readAt      DateTime?
+  isSent      Boolean             @default(false)
+  sentAt      DateTime?
+  failedAt    DateTime?
+  failReason  String?             @db.Text
+  createdAt   DateTime            @default(now())
+
+  recipient User  @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  sender    User? @relation("NotificationSender", fields: [senderId], references: [id])
+
+  @@index([recipientId])
+  @@index([isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// ============================================================
+// CHAT / MESSAGING
+// ============================================================
+
+model Chat {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type        String   @default("DIRECT") @db.VarChar(20)
+  name        String?  @db.VarChar(200)
+  metadata    Json?    @db.JsonB
+  lastMessage String?  @db.Text
+  lastMessageAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  participants ChatParticipant[]
+  messages     Message[]
+
+  @@map("chats")
+}
+
+model ChatParticipant {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chatId    String   @db.Uuid
+  userId    String   @db.Uuid
+  role      String   @default("MEMBER") @db.VarChar(20)
+  joinedAt  DateTime @default(now())
+  lastReadAt DateTime?
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, userId])
+  @@index([chatId])
+  @@index([userId])
+  @@map("chat_participants")
+}
+
+model Message {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chatId      String   @db.Uuid
+  senderId    String   @db.Uuid
+  content     String   @db.Text
+  type        String   @default("TEXT") @db.VarChar(20)
+  attachments Json?    @db.JsonB
+  isEdited    Boolean  @default(false)
+  editedAt    DateTime?
+  deletedAt   DateTime?
+  readBy      String[] @db.Uuid
+  createdAt   DateTime @default(now())
+
+  chat   Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender User @relation(fields: [senderId], references: [id])
+
+  @@index([chatId])
+  @@index([senderId])
+  @@index([createdAt])
+  @@map("messages")
+}
+
+// ============================================================
+// DOCUMENTS
+// ============================================================
+
+model Document {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String       @db.Uuid
+  type       DocumentType
+  name       String       @db.VarChar(300)
+  fileUrl    String       @db.VarChar(500)
+  fileSize   Int?
+  mimeType   String?      @db.VarChar(100)
+  isVerified Boolean      @default(false)
+  verifiedAt DateTime?
+  metadata   Json?        @db.JsonB
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([type])
+  @@map("documents")
+}
+
+// ============================================================
+// SUBSCRIPTIONS & PAYMENTS
+// ============================================================
+
+model Subscription {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId    String?            @db.Uuid
+  instituteId  String?            @db.Uuid
+  plan         SubscriptionPlan
+  status       SubscriptionStatus @default(TRIAL)
+  startsAt     DateTime
+  endsAt       DateTime
+  autoRenew    Boolean            @default(true)
+  price        Decimal            @db.Decimal(10, 2)
+  currency     String             @default("INR") @db.VarChar(5)
+  features     Json?              @db.JsonB
+  usage        Json?              @db.JsonB
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  company   Company?   @relation(fields: [companyId], references: [id])
+  institute Institute? @relation(fields: [instituteId], references: [id])
+  payments  Payment[]
+
+  @@index([companyId])
+  @@index([instituteId])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subscriptionId  String        @db.Uuid
+  amount          Decimal       @db.Decimal(10, 2)
+  currency        String        @default("INR") @db.VarChar(5)
+  status          PaymentStatus @default(PENDING)
+  provider        String        @db.VarChar(50)
+  providerOrderId String?       @db.VarChar(200)
+  providerPaymentId String?     @db.VarChar(200)
+  invoiceUrl      String?       @db.VarChar(500)
+  metadata        Json?         @db.JsonB
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+
+  @@index([subscriptionId])
+  @@map("payments")
+}
+
+// ============================================================
+// ADMIN & AUDIT
+// ============================================================
+
+model VerificationRequest {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entityType   String             @db.VarChar(50)
+  entityId     String             @db.Uuid
+  requestedBy  String             @db.Uuid
+  status       VerificationStatus @default(PENDING)
+  documents    Json?              @db.JsonB
+  notes        String?            @db.Text
+  reviewedBy   String?            @db.Uuid
+  reviewedAt   DateTime?
+  reviewNotes  String?            @db.Text
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([entityType, entityId])
+  @@index([status])
+  @@map("verification_requests")
+}
+
+model AuditLog {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String?     @db.Uuid
+  action     AuditAction
+  module     String      @db.VarChar(100)
+  entityType String?     @db.VarChar(100)
+  entityId   String?     @db.Uuid
+  before     Json?       @db.JsonB
+  after      Json?       @db.JsonB
+  ipAddress  String?     @db.VarChar(45)
+  userAgent  String?     @db.VarChar(500)
+  metadata   Json?       @db.JsonB
+  createdAt  DateTime    @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([module])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model AnalyticsEvent {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String?  @db.Uuid
+  sessionId  String?  @db.VarChar(100)
+  event      String   @db.VarChar(100)
+  page       String?  @db.VarChar(300)
+  properties Json?    @db.JsonB
+  ipAddress  String?  @db.VarChar(45)
+  userAgent  String?  @db.VarChar(500)
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([event])
+  @@index([createdAt])
+  @@map("analytics_events")
+}
+
+model SupportTicket {
+  id          String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticketNo    String                @unique @db.VarChar(20)
+  createdById String                @db.Uuid
+  assignedTo  String?               @db.Uuid
+  subject     String                @db.VarChar(300)
+  description String                @db.Text
+  category    String                @db.VarChar(100)
+  priority    SupportTicketPriority @default(MEDIUM)
+  status      SupportTicketStatus   @default(OPEN)
+  attachments Json?                 @db.JsonB
+  resolvedAt  DateTime?
+  closedAt    DateTime?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  creator  User  @relation("TicketCreator", fields: [createdById], references: [id])
+  assignee User? @relation("TicketAssignee", fields: [assignedTo], references: [id])
+  replies  SupportTicketReply[]
+
+  @@index([createdById])
+  @@index([status])
+  @@index([priority])
+  @@map("support_tickets")
+}
+
+model SupportTicketReply {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticketId  String   @db.Uuid
+  authorId  String   @db.Uuid
+  content   String   @db.Text
+  isInternal Boolean @default(false)
+  attachments Json?  @db.JsonB
+  createdAt DateTime @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@map("support_ticket_replies")
+}
+
+model SystemSetting {
+  id        String   @id @default("platform") @db.VarChar(50)
+  data      Json     @db.JsonB
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+// ============================================================
+// OFFER LETTER DISBURSEMENT SYSTEM
+// ============================================================
+
+model OfferTemplate {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId     String   @db.Uuid
+  name          String   @db.VarChar(200)
+  category      String   @default("STANDARD") @db.VarChar(100)
+  description   String?  @db.Text
+  content       Json     @db.JsonB
+  styles        Json?    @db.JsonB
+  placeholders  String[]
+  isActive      Boolean  @default(true)
+  isDefault     Boolean  @default(false)
+  currentVersion Int     @default(1)
+  clonedFromId  String?  @db.Uuid
+  createdById   String   @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company      Company                @relation(fields: [companyId], references: [id])
+  createdBy    User                   @relation("OfferTemplateCreator", fields: [createdById], references: [id])
+  versions     OfferTemplateVersion[]
+  offerLetters OfferLetter[]
+
+  @@index([companyId])
+  @@index([isActive])
+  @@map("offer_templates")
+}
+
+model OfferTemplateVersion {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  templateId  String   @db.Uuid
+  version     Int
+  content     Json     @db.JsonB
+  styles      Json?    @db.JsonB
+  changeSummary String? @db.VarChar(500)
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  template    OfferTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  createdBy   User          @relation("OfferTemplateVersionCreator", fields: [createdById], references: [id])
+
+  @@unique([templateId, version])
+  @@map("offer_template_versions")
+}
+
+model OfferLetter {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId   String    @db.Uuid
+  candidateId     String    @db.Uuid
+  companyId       String    @db.Uuid
+  opportunityId   String    @db.Uuid
+  templateId      String?   @db.Uuid
+  referenceNumber String    @unique @db.VarChar(100)
+
+  content         Json      @db.JsonB
+  fieldValues     Json      @db.JsonB
+  styles          Json?     @db.JsonB
+
+  ctc             Decimal?  @db.Decimal(12, 2)
+  salaryBreakup   Json?     @db.JsonB
+  joiningDate     DateTime? @db.Date
+  validUntil      DateTime?
+  probationDays   Int?
+  workMode        String?   @db.VarChar(50)
+  designation     String?   @db.VarChar(200)
+  department      String?   @db.VarChar(200)
+  location        String?   @db.VarChar(300)
+  reportingTo     String?   @db.VarChar(200)
+  noticePeriodDays Int?
+  nextSteps       Json?     @db.JsonB
+
+  status          String    @default("DRAFT") @db.VarChar(50)
+  currentVersion  Int       @default(1)
+  approvalConfig  Json?     @db.JsonB
+
+  candidateToken  String?   @unique @db.VarChar(255)
+  tokenExpiresAt  DateTime?
+
+  sentAt          DateTime?
+  viewedAt        DateTime?
+  acceptedAt      DateTime?
+  rejectedAt      DateTime?
+  rejectionReason String?   @db.Text
+  expiresAt       DateTime?
+
+  createdById     String    @db.Uuid
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  application   Application          @relation(fields: [applicationId], references: [id])
+  template      OfferTemplate?       @relation(fields: [templateId], references: [id])
+  createdBy     User                 @relation("OfferLetterCreator", fields: [createdById], references: [id])
+  approvals     OfferApproval[]
+  statusHistory OfferStatusHistory[]
+  onboarding    OnboardingRecord?
+
+  @@index([applicationId])
+  @@index([candidateId])
+  @@index([companyId])
+  @@index([status])
+  @@index([candidateToken])
+  @@map("offer_letters")
+}
+
+model OfferApproval {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  offerId     String    @db.Uuid
+  approverId  String    @db.Uuid
+  role        String    @db.VarChar(100)
+  stepOrder   Int
+  status      String    @default("PENDING") @db.VarChar(50)
+  comments    String?   @db.Text
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  offer       OfferLetter @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  approver    User        @relation("OfferApprover", fields: [approverId], references: [id])
+
+  @@index([offerId])
+  @@index([approverId, status])
+  @@map("offer_approvals")
+}
+
+model OfferStatusHistory {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  offerId     String    @db.Uuid
+  fromStatus  String?   @db.VarChar(50)
+  toStatus    String    @db.VarChar(50)
+  actorId     String    @db.Uuid
+  note        String?   @db.Text
+  metadata    Json?     @db.JsonB
+  createdAt   DateTime  @default(now())
+
+  offer       OfferLetter @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  actor       User        @relation("OfferStatusActor", fields: [actorId], references: [id])
+
+  @@index([offerId])
+  @@map("offer_status_history")
+}
+
+// ============================================================
+// ONBOARDING & POST-ACCEPTANCE AUTOMATION
+// ============================================================
+
+model OnboardingRecord {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  offerId       String    @db.Uuid @unique
+  candidateId   String    @db.Uuid
+  companyId     String    @db.Uuid
+  joiningDate   DateTime? @db.Date
+  status        String    @default("INITIATED") @db.VarChar(50)
+  completedAt   DateTime?
+  metadata      Json?     @db.JsonB
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  offer         OfferLetter          @relation(fields: [offerId], references: [id])
+  candidate     User                 @relation("OnboardingCandidate", fields: [candidateId], references: [id])
+  tasks         OnboardingTask[]
+  documents     CandidateDocument[]
+  bgv           BackgroundVerification?
+  probation     ProbationRecord?
+
+  @@index([candidateId])
+  @@index([companyId])
+  @@map("onboarding_records")
+}
+
+model OnboardingTask {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  onboardingId  String    @db.Uuid
+  category      String    @db.VarChar(100)
+  title         String    @db.VarChar(300)
+  description   String?   @db.Text
+  assignedTeam  String?   @db.VarChar(100)
+  assignedToId  String?   @db.Uuid
+  dueDate       DateTime?
+  status        String    @default("PENDING") @db.VarChar(50)
+  priority      String    @default("NORMAL") @db.VarChar(50)
+  completedAt   DateTime?
+  completedById String?   @db.Uuid
+  notes         String?   @db.Text
+  sortOrder     Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  onboarding    OnboardingRecord @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingId])
+  @@index([status])
+  @@map("onboarding_tasks")
+}
+
+model CandidateDocument {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  onboardingId    String    @db.Uuid
+  candidateId     String    @db.Uuid
+  type            String    @db.VarChar(100)
+  label           String    @db.VarChar(200)
+  required        Boolean   @default(true)
+  status          String    @default("PENDING") @db.VarChar(50)
+  fileUrl         String?   @db.VarChar(500)
+  fileName        String?   @db.VarChar(300)
+  fileSizeBytes   Int?
+  rejectionNote   String?   @db.Text
+  uploadedAt      DateTime?
+  verifiedAt      DateTime?
+  verifiedById    String?   @db.Uuid
+  reminderCount   Int       @default(0)
+  lastReminderAt  DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  onboarding      OnboardingRecord @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingId])
+  @@index([candidateId])
+  @@map("candidate_documents")
+}
+
+model BackgroundVerification {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  onboardingId    String    @db.Uuid @unique
+  candidateId     String    @db.Uuid
+  companyId       String    @db.Uuid
+  status          String    @default("NOT_INITIATED") @db.VarChar(50)
+  consentGiven    Boolean   @default(false)
+  consentAt       DateTime?
+  vendorName      String?   @db.VarChar(200)
+  vendorRef       String?   @db.VarChar(200)
+  initiatedAt     DateTime?
+  completedAt     DateTime?
+  overallResult   String?   @db.VarChar(100)
+  reportUrl       String?   @db.VarChar(500)
+  notes           String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  onboarding      OnboardingRecord @relation(fields: [onboardingId], references: [id])
+  checks          BGCheckItem[]
+
+  @@index([onboardingId])
+  @@map("background_verifications")
+}
+
+model BGCheckItem {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  verificationId  String    @db.Uuid
+  type            String    @db.VarChar(100)
+  title           String    @db.VarChar(200)
+  status          String    @default("PENDING") @db.VarChar(50)
+  result          String?   @db.VarChar(100)
+  discrepancyNote String?   @db.Text
+  verifiedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  verification    BackgroundVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  @@index([verificationId])
+  @@map("bg_check_items")
+}
+
+model CompensationStructure {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId   String    @db.Uuid
+  name        String    @db.VarChar(200)
+  grade       String?   @db.VarChar(100)
+  minCtc      Decimal?  @db.Decimal(12, 2)
+  maxCtc      Decimal?  @db.Decimal(12, 2)
+  components  Json      @db.JsonB
+  approvalThresholds Json? @db.JsonB
+  isActive    Boolean   @default(true)
+  createdById String    @db.Uuid
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  company     Company   @relation(fields: [companyId], references: [id])
+  createdBy   User      @relation("CompensationCreator", fields: [createdById], references: [id])
+
+  @@index([companyId])
+  @@map("compensation_structures")
+}
+
+model ProbationRecord {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  onboardingId  String    @db.Uuid @unique
+  candidateId   String    @db.Uuid
+  managerId     String?   @db.Uuid
+  startDate     DateTime  @db.Date
+  endDate       DateTime  @db.Date
+  durationDays  Int
+  status        String    @default("ACTIVE") @db.VarChar(50)
+  checkIns      Json?     @db.JsonB
+  finalDecision String?   @db.VarChar(100)
+  completedAt   DateTime?
+  notes         String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  onboarding    OnboardingRecord @relation(fields: [onboardingId], references: [id])
+
+  @@index([candidateId])
+  @@map("probation_records")
+}

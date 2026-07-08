@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">interviewaxis.com</domain>
+        <domain includeSubdomains="true">flow.interviewaxis.com</domain>
+        <domain includeSubdomains="true">api.interviewaxis.com</domain>
+        <domain includeSubdomains="true">adminquiz.interviewaxis.com</domain>
+        <domain includeSubdomains="true">quiz.interviewaxis.com</domain>
+        <domain includeSubdomains="true">builder.interviewaxis.com</domain>
+        <domain includeSubdomains="true">res.cloudinary.com</domain>
+        <domain includeSubdomains="true">10.0.2.2</domain>
+        <domain includeSubdomains="true">localhost</domain>
+    </domain-config>
+</network-security-config>

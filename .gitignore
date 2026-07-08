@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Android build
+android/.gradle/
+android/app/.cxx/
+android/app/build/
+android/build/
+
+# iOS
+ios/Pods/
+ios/build/
+
+# Web
+web/.next/
+web/node_modules/
+web/out/
+
+# Misc
+.DS_Store
+*.log
+*.keystore
+!android/app/debug.keystore

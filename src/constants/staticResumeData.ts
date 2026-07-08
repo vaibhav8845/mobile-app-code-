@@ -1,0 +1,132 @@
+import {ResumeData} from '../types';
+
+export const STATIC_RESUME_DATA: ResumeData = {
+  id: 'preview',
+  templateName: 'Azurill',
+  basics: {
+    fullName: 'John Doe',
+    email: 'john.doe@gmail.com',
+    phone: '(555) 123-4567',
+    location: 'Pleasantville, CA 94588',
+    website: 'https://johndoe.me/',
+    headline: 'Creative and Innovative Web Developer',
+    summary: 'Innovative Web Developer with 5 years of experience in building impactful and user-friendly websites and applications. Specializes in front-end technologies and passionate about modern web standards and cutting-edge development techniques. Proven track record of leading successful projects from concept to deployment.',
+    profiles: [
+      {
+        network: 'LinkedIn',
+        username: 'johndoe',
+        url: 'https://linkedin.com/in/johndoe',
+      },
+      {
+        network: 'GitHub',
+        username: 'johndoe',
+        url: 'https://github.com/johndoe',
+      },
+    ],
+  },
+  experience: [
+    {
+      id: '1',
+      company: 'Creative Solutions Inc.',
+      position: 'Senior Web Developer',
+      location: 'San Francisco, CA',
+      startDate: 'January 2019',
+      endDate: 'Present',
+      current: true,
+      description: '• Spearheaded the redesign of the main product website, resulting in a 40% increase in user engagement.\n• Developed and implemented a new responsive framework, improving cross-device compatibility.\n• Mentored a team of four junior developers, fostering a culture of technical excellence.',
+    },
+    {
+      id: '2',
+      company: 'TechAdvancers',
+      position: 'Web Developer',
+      location: 'San Jose, CA',
+      startDate: 'June 2016',
+      endDate: 'December 2018',
+      current: false,
+      description: '• Collaborated in a team of 10 to develop high-quality web applications using React.js and Node.js.\n• Managed the integration of third-party services such as Stripe for payments and Twilio for SMS services.\n• Optimized application performance, achieving a 30% reduction in load times.',
+    },
+  ],
+  education: [
+    {
+      id: '1',
+      institution: 'University of California',
+      degree: 'Bachelor of Science',
+      field: 'Computer Science',
+      location: 'Berkeley, CA',
+      startDate: 'August 2012',
+      endDate: 'May 2016',
+      current: false,
+      gpa: '3.8/4.0',
+      description: 'Relevant Coursework: Data Structures, Algorithms, Database Systems, Web Development, Machine Learning',
+    },
+  ],
+  skills: [
+    {
+      id: '1',
+      name: 'Web Technologies',
+      level: 'Advanced',
+      keywords: ['HTML5', 'JavaScript', 'PHP', 'Python'],
+    },
+    {
+      id: '2',
+      name: 'Web Frameworks',
+      level: 'Intermediate',
+      keywords: ['React.js', 'Angular', 'Vue.js', 'Laravel', 'Django'],
+    },
+    {
+      id: '3',
+      name: 'Tools',
+      level: 'Intermediate',
+      keywords: ['Webpack', 'Git', 'Jenkins', 'Docker', 'JIRA'],
+    },
+  ],
+  certifications: [
+    {
+      id: '1',
+      name: 'Full-Stack Web Development',
+      issuer: 'CodeAcademy',
+      year: '2020',
+      summary: 'Comprehensive certification covering front-end and back-end web development technologies.',
+    },
+    {
+      id: '2',
+      name: 'AWS Certified Developer',
+      issuer: 'Amazon Web Services',
+      year: '2019',
+      summary: 'Professional certification demonstrating expertise in AWS cloud services and development.',
+    },
+  ],
+  projects: [
+    {
+      id: '1',
+      name: 'E-Commerce Platform',
+      description: 'Led the development of a full-stack e-commerce platform, improving sales conversion by 25%.',
+      role: 'Project Lead',
+      keywords: ['React', 'Node.js', 'MongoDB', 'Stripe'],
+      url: 'https://github.com/johndoe/ecommerce',
+      dateRange: 'Jan 2023 — Jun 2023',
+    },
+    {
+      id: '2',
+      name: 'Interactive Dashboard',
+      description: 'Created an interactive analytics dashboard for a SaaS application, enhancing data visualization for clients.',
+      role: 'Frontend Developer',
+      keywords: ['React', 'Express', 'Socket.io', 'PostgreSQL'],
+      dateRange: 'Sep 2022 — Dec 2022',
+    },
+  ],
+  references: [
+    {
+      id: '1',
+      name: 'Jane Smith',
+      relationship: 'Former Manager',
+      phone: '+1-555-123-4567',
+      email: 'jane.smith@example.com',
+      description: 'Former Manager at Creative Solutions Inc.',
+      summary: 'Can provide insights on leadership and technical skills.',
+    },
+  ],
+  languages: ['English (Native)', 'Spanish (Professional)', 'French (Basic)'],
+  custom: {},
+  lastUpdated: new Date().toISOString(),
+};

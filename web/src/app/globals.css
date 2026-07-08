@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-primary: #375C53;
+  --color-primary-dark: #2A4740;
+  --color-primary-light: #4A7A6E;
+  
+  --color-secondary: #1C243B;
+  --color-secondary-light: #2C3440;
+  
+  --color-success: #4CAF50;
+  --color-error: #D8604C;
+  --color-warning: #FFA500;
+  --color-info: #718A8E;
+  
+  --color-background-app: #F2EFE8;
+  --color-background-card: #FAF8F3;
+  --color-background-input: #F5F2EA;
+  
+  --font-sans: var(--font-geist-sans);
+  --font-serif: Georgia, serif;
+  
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+}
+
+:root {
+  --background: #F2EFE8;
+  --foreground: #1C243B;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1C243B;
+    --foreground: #F2EFE8;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-serif);
+}
+
+.premium-gradient {
+  background: linear-gradient(135deg, #4196E3 0%, #373598 100%);
+}
+
+.glass-morphism {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.125);
+}
+
+.shadow-elevation {
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
